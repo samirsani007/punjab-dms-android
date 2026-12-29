@@ -1,0 +1,32 @@
+
+name: Punjab DMS Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Extract Android project ZIP
+        run: |
+          unzip -o Punjab-DMS-Android-Booker-BuildReady-v1.8.1.zip -d android-project
+
+      - name: Show project files
+        run: |
+          find android-project -maxdepth 3 -type f | head -100
