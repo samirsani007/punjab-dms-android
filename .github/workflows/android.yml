@@ -1,13 +1,10 @@
-
 name: Punjab DMS Android APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
-
-permissions:
-  contents: read
+    branches:
+      - main
 
 jobs:
   build:
@@ -26,32 +23,35 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-
-      - name: Find and extract project ZIP
+      - name: Accept Android licenses
         run: |
-          ZIP=$(find . -maxdepth 1 -type f -iname '*BuildReady*.zip' | head -1)
+          yes | sdkmanager --licenses || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Extract Android project
+        run: |
+          mkdir -p project
+          ZIP=$(find . -maxdepth 2 -iname "*.zip" | head -n 1)
           if [ -z "$ZIP" ]; then
-            echo "Android project ZIP not found"
+            echo "Project ZIP not found"
             exit 1
           fi
-          mkdir android-project
-          unzip -q "$ZIP" -d android-project
-          ls -la android-project/android-booker
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+          unzip -q "$ZIP" -d project
 
       - name: Build APK
-        working-directory: android-project/android-booker
-        run: gradle --no-daemon assembleDebug
+        run: |
+          GRADLEW=$(find project -name gradlew -type f | head -n 1)
+          if [ -z "$GRADLEW" ]; then
+            echo "Gradle wrapper not found"
+            exit 1
+          fi
+          cd "$(dirname "$GRADLEW")"
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Punjab-DMS-Booker-APK
-          path: android-project/android-booker/app/build/outputs/apk/debug/app-debug.apk
+          path: project/**/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
