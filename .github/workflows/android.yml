@@ -3,25 +3,55 @@ name: Punjab DMS Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
 
 jobs:
-  inspect:
+  build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check ZIP
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+
+      - name: Find and extract project ZIP
         run: |
-          echo "Checking Punjab DMS project"
-          find . -maxdepth 1 -iname "*.zip"
-          ZIP=$(find . -maxdepth 1 -iname "*.zip" | head -1)
+          ZIP=$(find . -maxdepth 1 -type f -iname '*BuildReady*.zip' | head -1)
           if [ -z "$ZIP" ]; then
-            echo "ZIP file not found"
+            echo "Android project ZIP not found"
             exit 1
           fi
           mkdir android-project
-          unzip -o "$ZIP" -d android-project
-          echo "Project files:"
-          find android-project -maxdepth 4 -type f | head -100
+          unzip -q "$ZIP" -d android-project
+          ls -la android-project/android-booker
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        working-directory: android-project/android-booker
+        run: gradle --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Punjab-DMS-Booker-APK
+          path: android-project/android-booker/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
